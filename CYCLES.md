@@ -19,7 +19,7 @@ The objective is to fix the concurrency issues people are complaining about like
 
 ### Initial Investigation:
 
-To begin trying to solve the problem, I first wanted to see how the program behaved before making any changes, so I ran cargo test --all-targets. Out of the 18 tests, 10 passed, 7 failed, and 1 was ignored.
+To begin trying to solve the problem, I first wanted to see how the program behaved before making any changes, so I ran `cargo test --all-targets`. Out of the 18 tests, 10 passed, 7 failed, and 1 was ignored.
 
 Looking through the output of the failed tests, I noticed the following three things:
 
@@ -69,13 +69,13 @@ I also noticed that the budget rematined at 0 during dispatch. My suspicion is t
 
 I created another test which was eight jobs with cost of 35 each that arrive at the same time. Instead of checking the number of reserved workers, I directly checked whether the peak budget exceeded 100. The test failed with a peak budget of 280. So all eight jobs were dispatched before the budget was updated, even though only two of the jobs should be allowed to hold the resources at once.
 
-#### Consultation
+#### Consultation:
 
 After researching a bit online, I decided to take a close look at the `on_dispatch()` and `on_start()` functions. I noticed that the worker slot is reserved when a job is dispatched, but the budget is not reserved until the worker starts executing the job. This potentially creates a window of time where the manager can continue dispatching jobs without actually accounting for the cost of the jobs it has already dispatched.
 
 A potential solution I found was to reserve both the worker slot and the budget at dispatch time instead of reserving them at separate times. This should allow the manager to accurately determing how much budget is actually available before dispatching another job.
 
-#### Implementation
+#### Implementation:
 
 I went ahead and moved the budget reservation from `on_start()` to `on_dispatch()` so that both the worker slot and the budget are reserved at the same time.
 
