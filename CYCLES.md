@@ -1,6 +1,7 @@
 # CSCI 3334 - Final::Cycles
 
 ## Step 0: Perplexity
+
 Okay, so after reading through the readme and the client requirements, I noticed that even though the developer claims that the current program is working, there seems to be some issues with how the jobs are being processed according to other coworkers and a senior dev wants it checked before the program is shipped. The original dev seems to have implemented a FIFO queue and uses eight worker threads to process jobs. The main complaints are that the the workers are not running concurrently, the budget is exceeding its limit, and that the program is terminating prematurely. I'm not entirely sure how the issues are occuring yet, but I want to make sure I understand how the threads are interacting with one another and whether the way the jobs are being queued and dispatched is contributing to the problems mentioned.
 
 ## Step 1: Understand the Problem
@@ -16,7 +17,8 @@ The objective is to fix the concurrency issues people are complaining about like
 
 ## Step 2: Engage with the Problem and Attempt to Solve it
 
-### Initial Investigation
+### Initial Investigation:
+
 To begin trying to solve the problem, I first wanted to see how the program behaved before making any changes, so I ran cargo test --all-targets. Out of the 18 tests, 10 passed, 7 failed, and 1 was ignored.
 
 Looking through the output of the failed tests, I noticed the following three things:
@@ -32,6 +34,7 @@ The three observations lead me to believe that there are some issues with how th
 ### Subcycle 1: Worker Concurrency
 
 #### Attempt: 
+
 So as I mentioned, I decided to investigate the issues separately. I first investigated why the workes appear to execute jobs sequentially instead of concurrently. My initial suspicion is that the mutex that is being used by the workers to receive the jobs is preventing other workers from receiving their own jobs while a job is being executed.
 
 To test this, I will try to create a workload of eight jobs that arrive at the same time and have a comvined cost below the budget. So maybe I'll try a cost of 80. Since the cost is below the budget, there should be nothing preventing the eight jobs from being executed concurrently. Then, I will compare their start and finish times to determine whether they are or not.
@@ -39,6 +42,7 @@ To test this, I will try to create a workload of eight jobs that arrive at the s
 After running the test, I noticed that Worker 1 actually executed all eight jobs sequentially. This confirmed my initial suspicion that the workers are not executing in a concurrent manner in this specific test.
 
 #### Consultation:
+
 After reviewing the tests, I researched online to try and understand how Rust handles the scope of a mutex guard, and specifically this line:
 
 `while let Ok(x) = rx.lock().unwrap().recv()`
@@ -48,9 +52,36 @@ I learned that the mutex guard that is created in the condition actually remains
 One potential solution would be to separate receiving the job from executing it by creating a smaller scope for the mutex guard.
 
 #### Implementation:
+
 To address the issue, I plan on replacing `while let` loop with just a regular loop and receive the job within a separate scope. Once that scope ends, the mutex guard should be dropped and allows other workers to receive a job while the current worker executes its own. I'll rerun the test I created to see whether anything changes.
 
 After implementing the idea above and rerunning the test, I noticed that all eight workers are now executing jobs concurrently. The test passed and the total completion time also decreased from 161 ms to 34 ms. This confirmed that the scope of the mutex guard was responsible for the jobs being executed sequentially.
+
+### Subcycle 2: Budget Reservation
+
+#### Attempt:
+
+After fixing the worker concurrency issue, I ran all the tests again and even though my new test did pass, the seven previously failing tests still failed. This confirms that fixing the Worker concurrency issue is not the only one.
+
+Something odd I noticed was that the budget issue is even more apparent now that the workers are actually executing concurrently. In the `cpu_budget_limits_expensive_tasks` test, seven jobs were dispatched with a cost of 35 each. This resulted in a combined cost of 245 which is obviously well above the budget of 100.
+
+I also noticed that the budget rematined at 0 during dispatch. My suspicion is that the budget is being updated too late, which allows the manager to dispatch more jobs that the total available budget should actually allow.
+
+I created another test which was eight jobs with cost of 35 each that arrive at the same time. Instead of checking the number of reserved workers, I directly checked whether the peak budget exceeded 100. The test failed with a peak budget of 280. So all eight jobs were dispatched before the budget was updated, even though only two of the jobs should be allowed to hold the resources at once.
+
+#### Consultation
+
+After researching a bit online, I decided to take a close look at the `on_dispatch()` and `on_start()` functions. I noticed that the worker slot is reserved when a job is dispatched, but the budget is not reserved until the worker starts executing the job. This potentially creates a window of time where the manager can continue dispatching jobs without actually accounting for the cost of the jobs it has already dispatched.
+
+A potential solution I found was to reserve both the worker slot and the budget at dispatch time instead of reserving them at separate times. This should allow the manager to accurately determing how much budget is actually available before dispatching another job.
+
+#### Implementation
+
+I went ahead and moved the budget reservation from `on_start()` to `on_dispatch()` so that both the worker slot and the budget are reserved at the same time.
+
+After rerunning my test, the overall peak budget decreased from 280 to 70, which is below that total limit. I also noticed that the manager now actually waits whenever there is not enough budget available to dispatch another job.
+
+So now consequently, all eight jobs were completed successfully. The test passed and confirms that reserving the budget at dispatch time did address the issue.
 
 ## Step 3: Share with class peers
 

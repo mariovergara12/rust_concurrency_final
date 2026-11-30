@@ -331,3 +331,16 @@ fn compare_solution_with_baseline() {
         100.0 * (baseline - candidate) / baseline
     );
 }
+
+#[test]
+fn budget_is_never_exceeded() {
+    let result = run_tasks(tasks(8, 35), Duration::ZERO);
+
+    assert_eq!(result.counters.completed, 8);
+
+    assert!(
+        result.counters.peak_cpu <= 100,
+        "Budget exceeded: {}",
+        result.counters.peak_cpu
+    );
+}
