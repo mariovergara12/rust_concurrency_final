@@ -269,6 +269,28 @@ fn burst() {
 }
 
 #[test]
+fn workers_execute_concurrently() {
+    let result = run_tasks(tasks(8, 10), Duration::ZERO);
+
+    assert_eq!(result.counters.completed, 8);
+
+    let mut overlap = false;
+
+    for first in &result.tasks {
+        for second in &result.tasks {
+            if first.worker_id != second.worker_id
+                && first.start < second.finish
+                && second.start < first.finish
+            {
+                overlap = true;
+            }
+        }
+    }
+
+    assert!(overlap, "No workers executed concurrently");
+}
+
+#[test]
 #[ignore = "runs the full client workload twice"]
 fn compare_solution_with_baseline() {
     let workload = workload::generate_workload();
