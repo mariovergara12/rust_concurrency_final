@@ -16,7 +16,7 @@ The objective is to fix the concurrency issues people are complaining about like
 
 ## Step 2: Engage with the Problem and Attempt to Solve it
 
-# Initial Investigation
+### Initial Investigation
 To begin trying to solve the problem, I first wanted to see how the program behaved before making any changes, so I ran cargo test --all-targets. Out of the 18 tests, 10 passed, 7 failed, and 1 was ignored.
 
 Looking through the output of the failed tests, I noticed the following three things:
@@ -31,14 +31,14 @@ The three observations lead me to believe that there are some issues with how th
 
 ### Subcycle 1: Worker Concurrency
 
-#### Attempt
+#### Attempt: 
 So as I mentioned, I decided to investigate the issues separately. I first investigated why the workes appear to execute jobs sequentially instead of concurrently. My initial suspicion is that the mutex that is being used by the workers to receive the jobs is preventing other workers from receiving their own jobs while a job is being executed.
 
 To test this, I will try to create a workload of eight jobs that arrive at the same time and have a comvined cost below the budget. So maybe I'll try a cost of 80. Since the cost is below the budget, there should be nothing preventing the eight jobs from being executed concurrently. Then, I will compare their start and finish times to determine whether they are or not.
 
 After running the test, I noticed that Worker 1 actually executed all eight jobs sequentially. This confirmed my initial suspicion that the workers are not executing in a concurrent manner in this specific test.
 
-#### Consultation
+#### Consultation:
 After reviewing the tests, I researched online to try and understand how Rust handles the scope of a mutex guard, and specifically this line:
 
 `while let Ok(x) = rx.lock().unwrap().recv()`
@@ -47,7 +47,7 @@ I learned that the mutex guard that is created in the condition actually remains
 
 One potential solution would be to separate receiving the job from executing it by creating a smaller scope for the mutex guard.
 
-#### Implementation
+#### Implementation:
 To address the issue, I plan on replacing `while let` loop with just a regular loop and receive the job within a separate scope. Once that scope ends, the mutex guard should be dropped and allows other workers to receive a job while the current worker executes its own. I'll rerun the test I created to see whether anything changes.
 
 After implementing the idea above and rerunning the test, I noticed that all eight workers are now executing jobs concurrently. The test passed and the total completion time also decreased from 161 ms to 34 ms. This confirmed that the scope of the mutex guard was responsible for the jobs being executed sequentially.
