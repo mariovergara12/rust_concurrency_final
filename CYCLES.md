@@ -172,6 +172,36 @@ Although the hybrid approach performed better relative to its baseline than the 
 
 At this point, I suspect that allowing smaller jobs to continuously move ahead of larger jobs may be contributing to the problem. Both of my attempted optimizations allow this behavior so I will think of a way to prioritze larger jobs while reducing the time.
 
+### Subcycle 6: Largest-Fit Scheduling
+
+#### Attempt:
+
+After experimenting with both the min-heap and hybrid FIFO approaches, I noticed that both allowed smaller jobs to move ahead of larger jobs.
+
+I started wondering if I was approaching the problem backwards. So, instead of prioritizing smaller jobs to fill the available budget, I instead prioritiz larger jobs and use smaller jobs to fill the remaining budget? It seems a bit counter-intuitive, but ChatGPT says it's a good idea so I will try xD.
+
+#### Consultation:
+
+After researching on the best way to implement this largest-fit scheduling, I decided to keep the VecDeque from the previous implementation but just change how jobs are selected.
+
+So, instead of selecting the first job that fits, I would search for the largest job that fits within the available capacity. If multiple jobs have the same cost, the one that arrived first should be selected.
+
+This still has a worst-case time complexity of O(n) per dispatch, but it does not require maintaining any additional data structures. I will try and hope for the best. If this does not work, I will try the two data-structure approach.
+
+#### Implementation:
+
+This time, I modified the previous scheduling algorithm to search for the largest job that fits within the available capacity. In this case, if a job's cost is exactly equal to the available budget, the search stops early since there cannot be a better fit.
+
+All 20 correctness tests passed fine again, and the benchmark gave me the following results:
+
+- FIFO: 40.099 seconds
+- Largest-fit: 36.387 seconds
+- Time saved: +9.26%
+
+So, finally, a better result. This was the first scheduling optimization that actually outperformed FIFO.
+
+Interestingly, doing the opposite of my original min-heap approach ended up producing better results. I suspect that prioritizing larger jobs allows smaller jobs to fill the remaining budget while preventing expensive jobs from accumulating towards the end. Which does make sense now that I think about it.
+
 ## Step 3: Share with class peers
 
 ## Step 4: Relflect on Your Understanding

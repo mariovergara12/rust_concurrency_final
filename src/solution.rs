@@ -24,9 +24,25 @@ impl Policy for Solution {
             return None;
         }
 
-        let job_index = self.q.iter().position(|job| f.fits(job))?;
+        let mut best_index = None;
+        let mut best_cost = 0;
 
-        self.q.remove(job_index)
+        for (index, job) in self.q.iter().enumerate() {
+            if f.fits(job) {
+                let cost = job.task.cpu_cost;
+
+                if best_index.is_none() || cost > best_cost {
+                    best_index = Some(index);
+                    best_cost = cost;
+                }
+
+                if best_cost == f.budget {
+                    break;
+                }
+            }
+        }
+
+        self.q.remove(best_index?)
     }
 
     fn len(&self) -> usize {
