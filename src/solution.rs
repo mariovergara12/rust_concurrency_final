@@ -1,4 +1,5 @@
-use std::collections::VecDeque;
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -7,16 +8,55 @@ use crate::client::recording::{Counters, TaskRecord};
 use crate::client::workload::{NUM_WORKERS, Task};
 use crate::engine::Pool;
 
+struct QueuedJob {
+    job: WaitingTask,
+    arrival_order: usize,
+}
+
+impl PartialEq for QueuedJob {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for QueuedJob {}
+
+impl PartialOrd for QueuedJob {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for QueuedJob {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.job
+            .task
+            .duration_ms
+            .cmp(&other.job.task.duration_ms)
+            .then_with(|| other.arrival_order.cmp(&self.arrival_order))
+    }
+}
+
 // my job manager!! first come first served, like the line at the store.
 // whoever came first goes first and nobody cuts. thats the fairest so its the best
 #[derive(Default)]
 pub(crate) struct Solution {
-    q: VecDeque<WaitingTask>,
+    queues: BTreeMap<u32, BinaryHeap<QueuedJob>>,
+    arrival_order: usize,
+    waiting_jobs: usize,
 }
 
 impl Policy for Solution {
     fn push(&mut self, j: WaitingTask) {
-        self.q.push_back(j); // new jobs go to the back of the line
+        let cost = j.task.cpu_cost;
+
+        self.queues.entry(cost).or_default().push(QueuedJob {
+            job: j,
+            arrival_order: self.arrival_order,
+        });
+
+        self.arrival_order += 1;
+        self.waiting_jobs += 1;
     }
 
     fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
@@ -24,29 +64,24 @@ impl Policy for Solution {
             return None;
         }
 
-        let mut best_index = None;
-        let mut best_cost = 0;
+        // Find the largest cost that fits within the budget.
+        let (&cost, _) = self.queues.range(..=f.budget).next_back()?;
 
-        for (index, job) in self.q.iter().enumerate() {
-            if f.fits(job) {
-                let cost = job.task.cpu_cost;
+        // Select the longest job with that cost.
+        let queue = self.queues.get_mut(&cost)?;
+        let selected = queue.pop()?;
 
-                if best_index.is_none() || cost > best_cost {
-                    best_index = Some(index);
-                    best_cost = cost;
-                }
-
-                if best_cost == f.budget {
-                    break;
-                }
-            }
+        if queue.is_empty() {
+            self.queues.remove(&cost);
         }
 
-        self.q.remove(best_index?)
+        self.waiting_jobs -= 1;
+
+        Some(selected.job)
     }
 
     fn len(&self) -> usize {
-        self.q.len()
+        self.waiting_jobs
     }
 }
 

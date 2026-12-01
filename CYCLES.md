@@ -202,6 +202,66 @@ So, finally, a better result. This was the first scheduling optimization that ac
 
 Interestingly, doing the opposite of my original min-heap approach ended up producing better results. I suspect that prioritizing larger jobs allows smaller jobs to fill the remaining budget while preventing expensive jobs from accumulating towards the end. Which does make sense now that I think about it.
 
+But unfortunately, after running a few more tests, using a largest-fit approach is not consistently faster. I ran the test 4 separate times and underperformed twice so I cannot say this method guarantees perfomance.
+
+### Subcycle 7: Duration-Aware Scheduling
+
+#### Attempt
+
+Alright, so after running additional benchmark tests, I found that the largest-fit approach was not consistently better than FIFO. It performed better in two runs and worse in two runs, with an overall improvement of approximately 1.73%.
+
+So now, I started reconsidering my original idea of using multiple data structures to improve scheduling. There actually might just not be like a universally optimal algorithm, but I will consult with the AI gods :( and see if they can think of a clever solution.
+
+#### Consultation
+
+So, after my discussion and looking back at the client documentation, I realized that my previous implementations only considered the cost of each job and ignored its duration.
+
+I was advised to try and use a BTreeMap containing priority queues. The map organizes jobs by their cost, while each priority queue prioritizes jobs with longer durations.
+
+This should in theory allow me to find the largest affordable job cost without having to search through the entire queue. Prioritizing longer jobs may also help prevent them from being left until the end of the workload.
+
+#### Implementation
+
+Here, I implemented the BTreeMap with a BinaryHeap for each distinct job cost. This map allows me to find the largest cost that fits within the available budget, while the heap allows me to prioritize the longest job of that cost.
+
+All 20 correctness tests passed as usual, and the benchmark produced the following results:
+
+- FIFO: 41.924 seconds
+- Duration-aware scheduling: 38.159 seconds
+- Time saved: +8.98%
+
+Aside from the measured improvement, this implementation reduces the worst-case time complexity of selecting a job from O(n) to O(log n).
+
+I decided to keep this implementation as my final solution since it considers both the cost and duration of each job and improves the efficiency of the scheduling operations themselves. This is still simple enough for me to understand and I still got some performance boosts, so I'll take it.
+
+Surprisingly, I reran all 4 tests I previously ran at the end of Subcycle 6 and got improvements on all 4 runs. So now we FINALLY have consecutive improvements. I'll attach the table below:
+
+| Run | Baseline | Solution | Time Saved |
+| --- | --- | --- | --- |
+| 1 | 41.924 s | 38.159 s | 8.98% |
+| 2 | 40.166 s | 35.952 s | 10.49% |
+| 3 | 40.290 s | 36.891 s | 8.44% |
+| 4 | 39.004 s | 35.659 s | 8.57% |
+| Average | 40.346 s | 36.665 s | 9.12% |
+
+So, unlike my previous implementations, this approach outperformed FIFO in every benchmark I ran.
+
+I think one of my biggest mistakes throughout this process was only considering the cost of a job and not its duration. Taking both into consideration ended up producing more consistent results.
+
+Although four benchmarks are probably not enough to prove that this approach will always outperform FIFO in the worst-case, I am satisfied with the results and will keep this as my final implementation.
+
 ## Step 3: Share with class peers
 
 ## Step 4: Relflect on Your Understanding
+
+I think the most interesting part of this assignment was that the correctness issues were relatively straightforward to fix once I understood what was causing them and going through standard Rust documentation, but improving the performance was much more difficult than I initially expected.
+
+My first instinct was to prioritize cheaper jobs because I thought that making use of any available budget would naturally improve the overall completion time. However, after implementing and testing several different scheduling algorithms, I realized that making what seems like the best decision at a given moment does not necessarily lead to the best overall result.
+
+I also learned the importance of running multiple benchmarks. When my largest-fit algorithm initially showed a 9.26% improvement, I thought I had found my solution. Running additional benchmarks showed that the improvement was actually not consistent. If I had stopped after the first benchmark, I would have come to a semi-misleading conclusion.
+
+My final implementation ended up incorporating both the cost and duration of each job, as well as using multiple data structures to make the scheduling operations more efficient. This approach did end up reducing the completion time by approximately 9.12% across four benchmarks while passing all of the correctness tests.
+
+I did rely on AI at times throughout the consultation stages to help me understand some of the concurrency issues (not super well versed in concurrency yet), explore the different scheduling approaches, and implement them in Rust. If I were to continue working on this problem, I would primarily be interested in finding like an actual lower bound for each generated workload and comparing my algorithm against it rather than only comparing it against FIFO. 
+
+Overall, I think this assignment really helped me better understand the relationship between concurrency, data structures, some algorithm design, and actual performance. 
