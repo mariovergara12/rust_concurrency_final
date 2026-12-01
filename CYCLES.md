@@ -108,6 +108,36 @@ After rerunning my test, all four jobs were now completed in ~475 ms. The manage
 
 I also then ran all the tests again, and all 20 tests passed now. So, at this point, the three issues I originally investigated have been fixed. Now all that is left to do is to try and improve the time it takes to complete the jobs. I'm not quite sure on how to approach optimizing the algorithm, but will do more research as to how to do so.
 
+### Subsycle 4: Schedule Optimization: Min-Heap approach
+
+#### Attempt:
+
+Now that all the issues were fixed and their relative tests passed, I will try to investigate whether or not there is a way to improve the scheduling algorithm itself.
+
+I ran the full benchmark using the 1000 jobs. The baseline completed in 41.270 seconds and my solution completed in 41.268 seconds. This does make sense since both are still using the same FIFO scheduling approach and share the previous fixes.
+
+After looking at the whole benchmark output, I also noticed that at 40909 ms, there were five free worker slots and 20 units of available budget, but the manager was still waiting. 
+
+Since I/O jobs only cost 10, I wonder if allowing smaller jobs to move ahead of jobs that cannot actually fit would improve the resource utilization and reduce the overall completion time.
+
+My first thought was to used a min-priority queue as both insertion and removal would be O(log n) and O(1) to access the cheapest job. This would avoid searching through the entire queue. If the cheapest job cannot fit within the availaible budget, then no other job in the queue can fit either.
+
+#### Consultation:
+
+I will attempt to implement the min-heap so I can measure how much of a performance difference this approach will make compared to the standard FIFO method.
+
+#### Implementation:
+
+I implemented the min-priority queue using Rust's BinaryHeap and reversed the ordering so that jobs with smaller costs have higher priority. Jobs with the same cost are prioritized based on their arrival order.
+
+I ran the benchmark again and got the following results:
+
+- FIFO: 39.212 seconds
+- Min-Heap: 44.997 seconds
+- Total Time Saved: -14.75%
+
+So, contrary to what I expected, the min-heap actually performed worse than the FIFO implementation. My current suspicion is that if I prioritize cheaper jobs, then cheaper jobs will cause more expensive jobs to stack up and accumulate, which would still result in poor performance towards the end of the workload anyways. This makes me realize that trying to maximize resource utilization at a given moment does not necessarily minimize the total time it takes to complete all the jobs.
+
 ## Step 3: Share with class peers
 
 ## Step 4: Relflect on Your Understanding
