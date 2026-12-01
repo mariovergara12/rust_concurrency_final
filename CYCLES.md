@@ -83,6 +83,31 @@ After rerunning my test, the overall peak budget decreased from 280 to 70, which
 
 So now consequently, all eight jobs were completed successfully. The test passed and confirms that reserving the budget at dispatch time did address the issue.
 
+### Subcycle 3: Premature Termination
+
+#### Attempt:
+
+After fixing the budget reservation issue, I ran the tests again and found that onle three tests were still failing. While looking through the output, I noticed that the manager shuts down after completing the first job even though the producer has not finished submitting all the jobs.
+
+I suspect that the `should_stop()` function just assumes that all jobs have been submitted whenever the number of completed jobs equals the number of arrived jobs. However, there could also simply be a gap between job arrivals. I want to test whether the manager can remain active during a longer period without any incoming jobs. I'll create purposeful idle periods of like 150 ms between the arrivals and run the test.
+
+After having created the test and running it, it actually failed because the manager stopped after completing the first job. Only one of four jobs was completed, which does confirm that the function assumes all jobs have been submitted. 
+
+#### Consultation: 
+
+After researching, I realized that the number of completed jobs being equal to the number of arrived jobs does not necessarily mean that the producer is done submitting jobs.
+
+The manager actuall should only ever stop when two conditions are met: the queue is empty and the producer has finished submitting jobs.
+
+The current `should_stop()` function already receives both of these conditions, so an additional check that compares completed and arrived jobs is unnecessary. 
+
+#### Implementation: 
+So I simplified the `should_stop()` function so that the manager only stops when the queue is empty and the producer is done submitting jobs.
+
+After rerunning my test, all four jobs were now completed in ~475 ms. The manager remained active during the idle periods and continued dispatching jobs as they arrive.
+
+I also then ran all the tests again, and all 20 tests passed now. So, at this point, the three issues I originally investigated have been fixed. Now all that is left to do is to try and improve the time it takes to complete the jobs. I'm not quite sure on how to approach optimizing the algorithm, but will do more research as to how to do so.
+
 ## Step 3: Share with class peers
 
 ## Step 4: Relflect on Your Understanding

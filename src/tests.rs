@@ -344,3 +344,13 @@ fn budget_is_never_exceeded() {
         result.counters.peak_cpu
     );
 }
+
+#[test]
+fn manager_survives_idle_periods() {
+    let result = run_tasks(tasks(4, 10), Duration::from_millis(150));
+
+    assert_eq!(
+        result.counters.completed, 4,
+        "Manager stopped before all jobs arrived"
+    );
+}
