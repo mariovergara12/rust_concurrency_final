@@ -1,5 +1,4 @@
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -10,59 +9,24 @@ use crate::engine::Pool;
 
 // my job manager!! first come first served, like the line at the store.
 // whoever came first goes first and nobody cuts. thats the fairest so its the best
-struct QueuedJob {
-    job: WaitingTask,
-    arrival_order: usize,
-}
-
-impl PartialEq for QueuedJob {
-    fn eq(&self, other: &Self) -> bool {
-        self.cmp(other) == Ordering::Equal
-    }
-}
-
-impl Eq for QueuedJob {}
-
-impl PartialOrd for QueuedJob {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for QueuedJob {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .job
-            .task
-            .cpu_cost
-            .cmp(&self.job.task.cpu_cost)
-            .then_with(|| other.arrival_order.cmp(&self.arrival_order))
-    }
-}
-
 #[derive(Default)]
 pub(crate) struct Solution {
-    q: BinaryHeap<QueuedJob>,
-    arrival_order: usize,
+    q: VecDeque<WaitingTask>,
 }
 
 impl Policy for Solution {
     fn push(&mut self, j: WaitingTask) {
-        // new jobs go to the back of the line
-        self.q.push(QueuedJob {
-            job: j,
-            arrival_order: self.arrival_order,
-        });
-
-        self.arrival_order += 1;
+        self.q.push_back(j); // new jobs go to the back of the line
     }
 
     fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
-        if f.fits(&self.q.peek()?.job) {
-            return self.q.pop().map(|entry| entry.job);
+        if f.slots == 0 {
+            return None;
         }
 
-        None // front job doesnt fit so everybody waits. NO CUTTING
+        let job_index = self.q.iter().position(|job| f.fits(job))?;
+
+        self.q.remove(job_index)
     }
 
     fn len(&self) -> usize {

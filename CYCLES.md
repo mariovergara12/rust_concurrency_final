@@ -138,6 +138,40 @@ I ran the benchmark again and got the following results:
 
 So, contrary to what I expected, the min-heap actually performed worse than the FIFO implementation. My current suspicion is that if I prioritize cheaper jobs, then cheaper jobs will cause more expensive jobs to stack up and accumulate, which would still result in poor performance towards the end of the workload anyways. This makes me realize that trying to maximize resource utilization at a given moment does not necessarily minimize the total time it takes to complete all the jobs.
 
+### Subcycle 5: Hybrid Scheduling
+
+#### Attempt:
+
+So, since the min-heap performed worse than FIFO, I started thinking about combining the two approaches.
+
+My initial idea was to use a regular FIFO queue until the first job could no longer fit within the available budget. At that point, I would switch to a min-heap to prioritize smaller jobs while continuing to check whether the larger jobs could fit. Once enough budget became available, I would switch back to FIFO.
+
+The idea was to take advantage of both scheduling approaches without constantly prioritizing smaller jobs. The only issue I can see with this is the complexity of having to manage both data structures.
+
+#### Consultation:
+
+After researching this idea further, I found a simpler way to implement similar behavior without having to maintain two separate data structures.
+
+Instead of switching between a FIFO queue and a min-heap, I could keep the FIFO queue and search for the first job that fits whenever the job at the front cannot fit.
+
+This approach is apparently known as backfilling. The way it works is it preserves arrival order whenever possible while allowing smaller jobs to utilize budget that would otherwise go unused.
+
+Although searching the queue has a worst-case O(n), I don't expect this overhead to be significant compared to the time it takes to execute the jobs themselves.
+
+#### Implementation:
+
+I replaced the min-heap with a VecDeque and used the position method to find the first job that fits within the available capacity. I then removed that job while preserving the order of the remaining jobs.
+
+All 20 correctness tests passed just fine. However, the benchmark gave me the following results:
+
+- FIFO: 38.686 seconds
+- Hybrid: 40.538 seconds
+- Time saved: -4.79%
+
+Although the hybrid approach performed better relative to its baseline than the min-heap did, it still didn't outperform FIFO.
+
+At this point, I suspect that allowing smaller jobs to continuously move ahead of larger jobs may be contributing to the problem. Both of my attempted optimizations allow this behavior so I will think of a way to prioritze larger jobs while reducing the time.
+
 ## Step 3: Share with class peers
 
 ## Step 4: Relflect on Your Understanding
