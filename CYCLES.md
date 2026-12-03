@@ -252,6 +252,22 @@ Although four benchmarks are probably not enough to prove that this approach wil
 
 ## Step 3: Share with class peers
 
+### Friend 1: Emilio Lopez
+
+His repository: https://github.com/Elopez0217/rust_concurrency_final
+
+So, after looking through his implementation, I noticed that we pretty much fixed all three of the original issues in the same way. However, our approaches to optimizing the scheduling algorithm were different.
+
+He kept the original VecDeque but modified how jobs are selected from it. His approach takes into consideration the ratio of CPU to I/O jobs that are currently waiting in the queue and the available budget to determine which type of job should be prioritized. He then prioritizes longer jobs within that category.
+
+I thought this was interesting because we both eventually realized that job duration was important, but I had not really considered dynamically changing the priority of jobs based on the queue itself.
+
+My approach instead uses a BTreeMap and BinaryHeap to always prioritize the largest affordable job cost and then the longest job of that cost. And although my approach has a better worst-case time complexity for selecting a job, his approach is more adaptive to the current workload and probably simpler to implement.
+
+He reported an improvement of approximately 9%, which is surprisingly close to my own average improvement of9.12%. 
+
+### Friend 2: 
+
 ## Step 4: Relflect on Your Understanding
 
 I think the most interesting part of this assignment was that the correctness issues were relatively straightforward to fix once I understood what was causing them and going through standard Rust documentation, but improving the performance was much more difficult than I initially expected.
