@@ -266,7 +266,21 @@ My approach instead uses a BTreeMap and BinaryHeap to always prioritize the larg
 
 He reported an improvement of approximately 9%, which is surprisingly close to my own average improvement of9.12%. 
 
-### Friend 2: 
+### Friend 2: Dayanne Ramos
+
+Repository: https://github.com/dayjobs/rust_concurrency_final
+
+After looking through Dayanne's solution, I noticed that we also identified the same three major concurrency issues and addressed them in similar ways.
+
+Something interesting about her scheduling approach is that she uses two separate VecDeque structures, one for CPU jobs and another for I/O jobs. She first checks whether a CPU job fits within the available resources and otherwise checks the I/O queue.
+
+This is somewhat similar to my largest-fit approach, except that she maintains FIFO ordering within each queue rather than prioritizing jobs based on duration.
+
+I thought this was pretty interesting because her approach allows for constant time job selection without having to search through the queue or maintain a priority queue like I did. It is also a simpler implementation than mine, although it does not consider job duration.
+
+Another small difference I noticed was that her should_stop function also checks that there are no reserved workers before terminating the manager.
+
+I think comparing these approaches helped me realize that there is a tradeoff between how efficiently an algorithm selects a job and how good the actual scheduling decision is. Having a better time complexity for selecting jobs does not necessarily mean that all the jobs will be completed sooner.
 
 ## Step 4: Relflect on Your Understanding
 
